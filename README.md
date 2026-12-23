@@ -106,16 +106,6 @@ DBBridge 是一款**开源、免费、零依赖**的数据库迁移与 SQL 转�
 > Apache IoTDB 2.0 表模型同样通过语义映射与关系型数据库互转，支持作为源库和目标库。
 > Microsoft Access 仅在 Windows 上可用（需安装 Microsoft Access Database Engine ODBC 驱动），Linux/macOS 用户请先将 .mdb/.accdb 导出为 SQLite 或 MySQL 再迁移。
 
-#### Apache IoTDB（2.0.x 表模型）
-
-- **版本与协议**：Apache IoTDB 2.0.x 表模型（在 2.0.8、2.0.10、2.0.12 上验证），使用官方 Go Native API，默认端口为 **6667**（不是 REST 端口 18080）；数据库名填写 IoTDB database，源端账号需具备读取权限，目标端账号需具备写入权限。当前未提供 TLS 证书和多节点 NodeUrls 配置。
-- **能力范围**：支持作为迁移**源库和目标库**。源端读取表结构、行数和数据；目标端支持建表、批量写入以及迁移前备份/恢复。不支持 1.3.x/树模型、增量同步、SQL 脚本转换/方言体检；触发器和存储过程不支持迁移。
-- **源端映射**：TIME 列映射为 TIMESTAMP，并与全部 TAG 组成复合主键；ATTRIBUTE/FIELD 映射为普通可空列。TAG 的 STRING 按可索引的 VARCHAR 表达，其余 STRING 按 TEXT 表达，因此目标表的 TAG 列仍受目标数据库的索引长度限制。
-- **目标端映射**：源表必须至少有一个 TIMESTAMP/DATETIME 列；优先取源主键中的时间列作为 TIME，否则取首个时间列。其余源主键列转为 STRING TAG，其他列映射为 FIELD。源表含生成列或没有时间列时会在建表前拒绝，没有 FIELD 列时会在写入数据时拒绝；二级索引、外键和 CHECK 约束不会在目标重新创建。
-- **时间精度**：适配器读取 IoTDB 服务端 `timestamp_precision`（ms/us/ns）并传给目标列；MySQL 目标按 `TIMESTAMP(n)` / `DATETIME(n)` 建表，超过 6 位小数秒时在建表前拒绝。IoTDB 作为目标时，其服务端精度必须不低于源时间精度；DataOnly 复用已有目标表时，若目标列精度不足也会在写入前拒绝。
-- **空 TAG**：IoTDB 物理上允许 TAG 为 NULL，但本适配器会拒绝包含 NULL TAG 的行并明确报错，不会静默补空值。数据迁移会在写入任何目标数据前先校验全部选中的源表；逐页游标也按 NULLS LAST 语义包含空 TAG 行，不会因批量大小不同而漏行后显示成功。
-- **事务与备份**：IoTDB 不提供关系型事务，批量写入失败时可能已写入部分批次；可使用迁移前备份与失败后的恢复机制回退。目标端备份通过复制表结构和数据实现。
-
 ### 🛡️ 安全可靠
 - **迁移前自动备份**：目标库的同名表自动重命名为 `_bak_` 前缀
 - **一键回滚**：迁移不满意？一键从备份恢复
